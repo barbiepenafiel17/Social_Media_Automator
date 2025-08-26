@@ -1,0 +1,139 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id               String   @id @default(cuid())
+  email            String   @unique
+  name             String?
+  image            String?
+  timezone         String   @default("Asia/Manila")
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  accounts         Account[]
+  organizations    OrganizationMember[]
+}
+
+model Organization {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  members     OrganizationMember[]
+  posts       Post[]
+  assets      Asset[]
+  socialAccounts SocialAccount[]
+}
+
+model OrganizationMember {
+  id              String   @id @default(cuid())
+  role            Role     @default(EDITOR)
+  userId          String
+  organizationId  String
+  user            User       @relation(fields: [userId], references: [id])
+  organization    Organization @relation(fields: [organizationId], references: [id])
+}
+
+enum Role {
+  OWNER
+  EDITOR
+  VIEWER
+}
+
+model Account {
+  id                 String  @id @default(cuid())
+  userId             String
+  type               String
+  provider           String
+  providerAccountId  String
+  refresh_token      String?  @db.Text
+  access_token       String?  @db.Text
+  expires_at         Int?
+  token_type         String?
+  scope              String?
+  id_token           String?  @db.Text
+  session_state      String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model SocialAccount {
+  id              String   @id @default(cuid())
+  provider        String   // twitter, meta, linkedin
+  providerUserId  String
+  accessToken     String   @db.Text
+  refreshToken    String?  @db.Text
+  expiresAt       DateTime?
+  scopes          String[]
+  organizationId  String
+  organization    Organization @relation(fields: [organizationId], references: [id])
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model Post {
+  id             String   @id @default(cuid())
+  organizationId String
+  authorId       String
+  state          PostState @default(DRAFT) // DRAFT, REVIEW, APPROVED, SCHEDULED, PUBLISHED, FAILED
+  body           String
+  media          Json?     // [{url, type, alt}]
+  platforms      Platform[]
+  scheduledFor   DateTime?
+  timezone       String     @default("Asia/Manila")
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+  error          String?
+  lastPublishedAt DateTime?
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  publishLogs    PublishLog[]
+}
+
+enum Platform {
+  TWITTER
+  META
+  LINKEDIN
+}
+
+enum PostState {
+  DRAFT
+  REVIEW
+  APPROVED
+  SCHEDULED
+  PUBLISHED
+  FAILED
+}
+
+model PublishLog {
+  id         String   @id @default(cuid())
+  postId     String
+  platform   Platform
+  status     String   // queued, success, failed, retrying
+  response   Json?
+  createdAt  DateTime @default(now())
+  post       Post     @relation(fields: [postId], references: [id])
+}
+
+model Asset {
+  id             String   @id @default(cuid())
+  organizationId String
+  url            String
+  type           String   // image, video
+  width          Int?
+  height         Int?
+  bytes          Int?
+  tags           String[]
+  createdAt      DateTime @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id])
+}
